@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>System</title>
+<style>
+  :root { --green:#33ff66; --red:#ff2b2b; }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; background:#000; overflow:hidden; font-family:"Courier New",monospace; }
+  body { color:var(--green); cursor:none; }
+
+  /* ===== Intro click-gate ===== */
+  #gate {
+    position:fixed; inset:0; display:flex; align-items:center; justify-content:center;
+    flex-direction:column; gap:20px; background:#000; z-index:50; cursor:pointer;
+  }
+  #gate h1 { font-size:clamp(20px,5vw,34px); color:#888; letter-spacing:2px; }
+  #gate p { color:#444; font-size:14px; }
+  .blink { animation:blink 1s steps(2) infinite; }
+  @keyframes blink { 50%{ opacity:0; } }
+
+  /* ===== Terminal ===== */
+  #term {
+    position:fixed; inset:0; padding:22px; font-size:15px; line-height:1.5;
+    white-space:pre-wrap; overflow:hidden; text-shadow:0 0 6px var(--green);
+  }
+  #term .err { color:var(--red); text-shadow:0 0 6px var(--red); }
+  #term .warn { color:#ffd23f; }
+  #term .dim { color:#1f7a3a; }
+
+  .bar { display:inline-block; }
+
+  /* ===== Fake webcam ===== */
+  #cam {
+    position:fixed; top:20px; right:20px; width:240px; height:170px;
+    border:2px solid var(--red); background:#020; display:none; z-index:30;
+    box-shadow:0 0 25px rgba(255,0,0,.6);
+  }
+  #cam video { width:100%; height:100%; object-fit:cover; filter:contrast(1.1) saturate(.8); }
+  #cam .rec { position:absolute; top:6px; left:8px; color:#fff; font-size:12px; }
+  #cam .rec b { color:var(--red); animation:blink 1s steps(2) infinite; }
+  #cam .noise { position:absolute; inset:0; background:repeating-linear-gradient(0deg,rgba(255,255,255,.03) 0 2px,transparent 2px 4px); pointer-events:none; }
+
+  /* ===== Red alert takeover ===== */
+  #alert {
+    position:fixed; inset:0; display:none; flex-direction:column; align-items:center; justify-content:center;
+    background:#100; z-index:40; text-align:center; padding:20px; animation:flash 1.4s infinite;
+  }
+  @keyframes flash { 0%,100%{ background:#1a0000; } 50%{ background:#350000; } }
+  #alert .skull { font-size:clamp(70px,22vw,180px); line-height:1; }
+  #alert h2 { color:var(--red); font-size:clamp(28px,7vw,64px); letter-spacing:4px; margin:10px 0; text-shadow:0 0 18px var(--red); }
+  #alert p { color:#ffb3b3; font-size:clamp(14px,3vw,20px); max-width:640px; }
+  #alert .count { font-size:clamp(40px,12vw,90px); color:#fff; margin:14px 0; text-shadow:0 0 20px var(--red); }
+
+  /* ===== Reveal ===== */
+  #reveal {
+    position:fixed; inset:0; display:none; flex-direction:column; align-items:center; justify-content:center;
+    background:#000; z-index:60; text-align:center; padding:20px; cursor:default;
+  }
+  #reveal .emoji { font-size:clamp(70px,20vw,150px); animation:pop .6s ease; }
+  #reveal h2 { color:#fff; font-size:clamp(30px,8vw,72px); margin:14px 0; }
+  #reveal p { color:#9aa; font-size:clamp(15px,3.5vw,22px); max-width:600px; line-height:1.6; }
+  #reveal .small { color:#556; font-size:13px; margin-top:24px; }
+  @keyframes pop { 0%{ transform:scale(0); } 70%{ transform:scale(1.2); } 100%{ transform:scale(1); } }
+
+  /* glitch shake */
+  .shake { animation:shake .25s infinite; }
+  @keyframes shake { 0%,100%{ transform:translate(0,0); } 25%{ transform:translate(-3px,2px); } 50%{ transform:translate(2px,-2px); } 75%{ transform:translate(-2px,-1px); } }
+
+  /* scanlines overlay */
+  #scan { position:fixed; inset:0; pointer-events:none; z-index:25;
+    background:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 1px,transparent 1px 3px); }
+</style>
+</head>
+<body>
+
+  <div id="scan"></div>
+
+  <!-- Gate -->
+  <div id="gate">
+    <h1>📎 documento_condiviso.pdf</h1>
+    <p>Clicca per aprire il file<span class="blink">_</span></p>
+  </div>
+
+  <!-- Terminal -->
+  <div id="term"></div>
+
+  <!-- Fake webcam -->
+  <div id="cam">
+    <div class="rec"><b>● REC</b> CAM_0</div>
+    <video id="vid" autoplay muted playsinline></video>
+    <div class="noise"></div>
+  </div>
+
+  <!-- Red alert -->
+  <div id="alert">
+    <div class="skull">💀</div>
+    <h2>SISTEMA COMPROMESSO</h2>
+    <p>Tutti i tuoi file, password, foto e contatti sono stati copiati su un server remoto.<br>Webcam e microfono sono attivi.</p>
+    <div class="count" id="count">00:10</div>
+    <p>Formattazione del disco in corso...</p>
+  </div>
+
+  <!-- Reveal -->
+  <div id="reveal">
+    <div class="emoji">😂</div>
+    <h2>SCHERZO!</h2>
+    <p>Tranquillo... <b>non è successo proprio niente.</b><br>
+       Nessun file toccato, nessun dato preso, la webcam non ha registrato un bel niente.<br>
+       Era solo una pagina web. Sei stato <b>prankato</b> alla grande 🎉</p>
+    <p class="small">(premi un tasto qualsiasi per chiudere — e occhio a cosa clicchi la prossima volta 😏)</p>
+  </div>
+
+<script>
+const term = document.getElementById('term');
+const gate = document.getElementById('gate');
+const cam  = document.getElementById('cam');
+const alertBox = document.getElementById('alert');
+const reveal = document.getElementById('reveal');
+const countEl = document.getElementById('count');
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// --- WebAudio beep generator (no external files) ---
+let actx;
+function beep(freq=440, dur=0.08, type='square', vol=0.04){
+  try{
+    actx = actx || new (window.AudioContext||window.webkitAudioContext)();
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type=type; o.frequency.value=freq; g.gain.value=vol;
+    o.connect(g); g.connect(actx.destination);
+    o.start(); o.stop(actx.currentTime+dur);
+  }catch(e){}
+}
+
+async function typeLine(text, cls='', speed=12){
+  const span = document.createElement('span');
+  if(cls) span.className = cls;
+  term.appendChild(span);
+  for(const ch of text){
+    span.textContent += ch;
+    if(ch!==' ') beep(180+Math.random()*120, 0.015, 'square', 0.015);
+    await sleep(speed + Math.random()*15);
+    term.scrollTop = term.scrollHeight;
+  }
+  term.appendChild(document.createTextNode('\n'));
+}
+
+async function progressBar(label, ms){
+  const line = document.createElement('div');
+  term.appendChild(line);
+  const total = 28;
+  for(let i=0;i<=total;i++){
+    const pct = Math.round(i/total*100);
+    line.textContent = label + ' [' + '█'.repeat(i) + '░'.repeat(total-i) + '] ' + pct + '%';
+    beep(120+i*6, 0.01, 'sawtooth', 0.012);
+    await sleep(ms/total);
+  }
+  term.scrollTop = term.scrollHeight;
+}
+
+async function tryWebcam(){
+  try{
+    const stream = await navigator.mediaDevices.getUserMedia({video:true});
+    document.getElementById('vid').srcObject = stream;
+    cam.style.display = 'block';
+    // spegniamo dopo l'effetto: niente registrazione, è solo scena
+    window._fakeStream = stream;
+    return true;
+  }catch(e){ return false; }
+}
+
+async function run(){
+  gate.style.display = 'none';
+  beep(660,0.1);
+
+  await typeLine('Apertura documento_condiviso.pdf ...', 'dim');
+  await sleep(400);
+  await typeLine('ERRORE: file corrotto. Avvio decoder...', 'warn');
+  await sleep(500);
+  await typeLine('');
+  await typeLine('> establishing connection 185.220.101.47:443 ...', 'dim');
+  await progressBar('  handshake', 1200);
+  await typeLine('  CONNESSO.', '');
+  await typeLine('');
+
+  await typeLine('root@target:~# whoami', '');
+  await typeLine('admin (privilegi elevati ottenuti)', 'err');
+  await sleep(300);
+  await typeLine('root@target:~# accesso al filesystem...', '');
+  await progressBar('  scanning /home', 1600);
+  await typeLine('  3.842 file trovati. Documenti, Foto, Download...', '');
+  await typeLine('');
+
+  // webcam
+  await typeLine('root@target:~# attivazione periferiche...', '');
+  const camOk = await tryWebcam();
+  if(camOk){ await typeLine('  ✓ WEBCAM ATTIVA — registrazione avviata', 'err'); }
+  else { await typeLine('  ✓ WEBCAM ATTIVA — (accesso negato dal sistema)', 'warn'); }
+  await typeLine('  ✓ MICROFONO ATTIVO', 'err');
+  await typeLine('  ✓ POSIZIONE GPS acquisita', 'err');
+  await sleep(400);
+  await typeLine('');
+
+  await typeLine('root@target:~# esfiltrazione dati in corso...', '');
+  await progressBar('  upload password.db ', 1400);
+  await progressBar('  upload foto/        ', 1400);
+  await progressBar('  upload contatti.vcf ', 1000);
+  await typeLine('  TUTTI I DATI COPIATI SUL SERVER REMOTO.', 'err');
+  await sleep(500);
+
+  // glitch
+  document.body.classList.add('shake');
+  for(let i=0;i<6;i++){ beep(80+Math.random()*200,0.05,'sawtooth',0.05); await sleep(70); }
+
+  // red alert
+  term.style.display='none';
+  alertBox.style.display='flex';
+  // alarm tone
+  let alarm = setInterval(()=>{ beep(880,0.12,'square',0.05); setTimeout(()=>beep(440,0.12,'square',0.05),140); }, 600);
+
+  // countdown
+  for(let t=10;t>=0;t--){
+    countEl.textContent = '00:' + String(t).padStart(2,'0');
+    await sleep(700);
+  }
+
+  clearInterval(alarm);
+  document.body.classList.remove('shake');
+
+  // stop fake stream (mai registrato nulla)
+  if(window._fakeStream){ window._fakeStream.getTracks().forEach(t=>t.stop()); }
+  cam.style.display='none';
+
+  // REVEAL
+  alertBox.style.display='none';
+  reveal.style.display='flex';
+  // happy little jingle
+  [523,659,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,0.15,'sine',0.06), i*150));
+}
+
+gate.addEventListener('click', run);
+document.addEventListener('keydown', ()=>{
+  if(reveal.style.display==='flex'){ window.close(); location.reload(); }
+});
+</script>
+</body>
+</html>
